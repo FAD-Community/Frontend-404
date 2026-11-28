@@ -55,7 +55,7 @@ const KidooLogo = () => (
 
 export default function Login() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, sessionExpiredMessage, dismissSessionExpired } = useAuth();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -102,12 +102,24 @@ const [loading, setLoading] = useState(false);
         code: err.code,
       });
 
-      if (err.status === 400) {
+      if (err.authStage === "profile") {
+        setError(err.message || "Unable to load account details. Please try again.");
+      } else if (err.status === 400) {
         setError("Please check the entered login information.");
       } else if (err.status === 401) {
         setError("Invalid username or password.");
       } else if (err.status === 403) {
-        setError("Your account does not have permission to log in.");
+        setError(
+          err.data?.detail ||
+            "Your account is inactive or has not completed onboarding."
+        );
+      } else if (err.status === 423) {
+        const lockedUntil = err.data?.lockedUntil
+          ? ` Try again after ${new Date(err.data.lockedUntil).toLocaleTimeString()}.`
+          : "";
+        setError(
+          `${err.data?.detail || "Too many failed attempts. Your account is temporarily locked."}${lockedUntil}`
+        );
       } else if (err.status === 429) {
         setError("Too many login attempts. Please try again later.");
       } else if (err.status >= 500) {
@@ -210,6 +222,22 @@ const [loading, setLoading] = useState(false);
           <p className="login-note">Teachers and parents use the Kidoo mobile app.</p>
         </form>
       </main>
+      {sessionExpiredMessage && (
+        <div className="auth-dialog-backdrop">
+          <section
+            className="auth-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="auth-dialog-title"
+          >
+            <h2 id="auth-dialog-title">Access denied</h2>
+            <p>{sessionExpiredMessage}</p>
+            <button type="button" onClick={dismissSessionExpired}>
+              Go to login
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

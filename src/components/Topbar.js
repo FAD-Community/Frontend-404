@@ -154,18 +154,16 @@ export default function Topbar({
       <div className="topbar__actions">
         {/* Search */}
 
-        <label className="topbar__search">
-          <input
-            type="search"
-            placeholder={searchPlaceholder}
-            {...(onSearchChange
-              ? {
-                  value: search ?? "",
-                  onChange: (e) => onSearchChange(e.target.value),
-                }
-              : {})}
-          />
-        </label>
+        {onSearchChange && (
+          <label className="topbar__search">
+            <input
+              type="search"
+              placeholder={searchPlaceholder}
+              value={search ?? ""}
+              onChange={(e) => onSearchChange(e.target.value)}
+            />
+          </label>
+        )}
 
         {/* Calendar */}
 
