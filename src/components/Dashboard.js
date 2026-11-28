@@ -114,6 +114,12 @@ export default function Dashboard() {
         <Topbar
           title={`Good morning, ${user?.fullName || "Admin"}`}
           subtitle="Dashboard overview"
+          from={from}
+          to={to}
+          onDateChange={(newFrom, newTo) => {
+            setFrom(newFrom);
+            setTo(newTo);
+          }}
         />
 
         <div className="content">
@@ -289,6 +295,12 @@ console.log("data", data )
       <Topbar
         title={`Good morning, ${user?.fullName || "Admin"}`}
         subtitle={`Dashboard overview · ${from} to ${to}`}
+        from={from}
+        to={to}
+        onDateChange={(newFrom, newTo) => {
+          setFrom(newFrom);
+          setTo(newTo);
+        }}
       />
 
       <div className="content">

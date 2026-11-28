@@ -223,7 +223,7 @@ export default function Admins() {
           {notice && <p className="admin-notice" role="status">{notice}</p>}
 
           <div className="acc-scroll">
-            <table className="acc-table adm-table">
+            <table className="acc-table adm-table admin-table">
               <colgroup>
                 <col style={{ width: "24%" }} />
                 <col style={{ width: "35%" }} />

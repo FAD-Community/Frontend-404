@@ -19,7 +19,6 @@ function App() {
       <BrowserRouter>
        <AuthProvider>
         <Routes>
-          {/* <Route path="/"  /> */}
           <Route path="/login" element={<Login />} />
 
           {/* كل الصفحات اللي جوه الـ Route ده بتاخد الـ Sidebar أوتوماتيك */}
