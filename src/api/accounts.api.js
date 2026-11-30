@@ -65,6 +65,7 @@ export function getAccounts({
   noChildLinked,
   page = 1,
   pageSize = 8,
+  signal,
 } = {}) {
   const params = new URLSearchParams({
     page: String(page),
@@ -78,7 +79,7 @@ export function getAccounts({
     params.set("noChildLinked", String(noChildLinked));
   }
 
-  return request(`/accounts?${params.toString()}`, { method: "GET" });
+  return request(`/accounts?${params.toString()}`, { method: "GET", signal });
 }
 
 // POST /accounts

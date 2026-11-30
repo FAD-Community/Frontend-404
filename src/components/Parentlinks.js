@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Topbar from "../components/Topbar";
 import LinkChildModal from "../components/Linkchildmodal ";
 import ConfirmRemoveLinkModal from "../components/Confirmremovelinkmodal";
@@ -11,40 +12,60 @@ import {
   getParentLinkCandidates,
   removeParentLink,
 } from "../api/parents.api";
-import { ChevronRightIcon, LinkIcon, UnlinkIcon, ShieldIcon } from "../components/Icons";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LinkIcon,
+  UnlinkIcon,
+  ShieldIcon,
+} from "../components/Icons";
 
 const PAGE_SIZE = 8;
-const PARENT_PAGE_SIZE = 100;
 const TONES = ["cyan", "green", "blue", "amber", "red"];
+
 const initialsOf = (name = "") =>
   name.trim().split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase();
+
 const avatarTone = (id) => TONES[Math.abs(Number(id) || 0) % TONES.length];
+
 const countLabel = (count) =>
   count === 0 ? "No child linked" : count === 1 ? "1 child" : `${count} children`;
+
 const displayDate = (value) => {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return `${date.getDate()} ${date.toLocaleString("en", { month: "short" })}`;
 };
+
 const pageItems = (response) =>
-  Array.isArray(response) ? response : Array.isArray(response?.items) ? response.items : [];
+  Array.isArray(response)
+    ? response
+    : Array.isArray(response?.items)
+      ? response.items
+      : [];
+
 const canLinkToParent = (status) => status === "Active" || status === "Invited";
 
 export default function ParentLinks() {
+  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const privileges = user?.privileges;
   const hasParentManagement =
     user?.role === "Admin" &&
-    (Array.isArray(privileges) &&
-      (privileges.includes("PARENT_MGMT") ||
-        privileges.includes("Parents") ||
-        privileges.includes("All")));
+    Array.isArray(privileges) &&
+    (privileges.includes("PARENT_MGMT") ||
+      privileges.includes("Parents") ||
+      privileges.includes("All"));
 
   const [parents, setParents] = useState([]);
   const [parentsLoading, setParentsLoading] = useState(true);
   const [parentsError, setParentsError] = useState("");
   const [selectedId, setSelectedId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
@@ -64,6 +85,11 @@ export default function ParentLinks() {
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     if (!hasParentManagement) return undefined;
     const controller = new AbortController();
     let active = true;
@@ -72,38 +98,43 @@ export default function ParentLinks() {
       setParentsLoading(true);
       setParentsError("");
       try {
-        const allParents = [];
-        let page = 1;
-        let total = Infinity;
-        while (allParents.length < total) {
-          const result = await getParentAccounts({
-            page,
-            pageSize: PARENT_PAGE_SIZE,
-            signal: controller.signal,
-          });
-          const items = pageItems(result);
-          allParents.push(...items);
-          total = Number.isFinite(result?.total) ? result.total : allParents.length;
-          if (items.length < PARENT_PAGE_SIZE || items.length === 0) break;
-          page += 1;
+        const result = await getParentAccounts({
+          search: debouncedSearch,
+          page,
+          pageSize: PAGE_SIZE,
+          signal: controller.signal,
+        });
+        if (!active) return;
+
+        const items = pageItems(result);
+        const mapped = items.map((parent) => ({
+          ...parent,
+          name: parent.fullName || parent.name || "",
+          avatar: avatarTone(parent.id),
+          childrenCount: parent.childrenCount ?? parent.children?.length ?? 0,
+        }));
+        const nextTotal = Array.isArray(result)
+          ? result.length
+          : result?.total ?? mapped.length;
+        setParents(mapped);
+        setTotal(nextTotal);
+
+        if (mapped.length === 0 && page > 1) {
+          setPage((current) => Math.max(1, current - 1));
+          return;
         }
-        if (active) {
-          const mapped = allParents.map((parent) => ({
-            ...parent,
-            name: parent.fullName || parent.name || "",
-            avatar: avatarTone(parent.id),
-            childrenCount: Array.isArray(parent.children) ? parent.children.length : 0,
-          }));
-          setParents(mapped);
-          setSelectedId((current) =>
-            mapped.some((parent) => String(parent.id) === String(current))
-              ? current
-              : mapped[0]?.id ?? null
-          );
-        }
+
+        setSelectedId((current) =>
+          mapped.some((parent) => String(parent.id) === String(current))
+            ? current
+            : mapped[0]?.id ?? null
+        );
       } catch (error) {
         if (active && error?.name !== "AbortError") {
           setParentsError(error.message || "Failed to load parent accounts.");
+          setParents([]);
+          setTotal(0);
+          setSelectedId(null);
         }
       } finally {
         if (active) setParentsLoading(false);
@@ -115,7 +146,7 @@ export default function ParentLinks() {
       active = false;
       controller.abort();
     };
-  }, [hasParentManagement, reloadKey]);
+  }, [debouncedSearch, hasParentManagement, page, reloadKey]);
 
   const selected = useMemo(
     () => parents.find((parent) => String(parent.id) === String(selectedId)) || null,
@@ -127,11 +158,13 @@ export default function ParentLinks() {
       setDetail(null);
       return undefined;
     }
+
     const controller = new AbortController();
     let active = true;
     setDetailLoading(true);
     setDetailError("");
     setDetail(null);
+
     getParentChildren(selectedId, { signal: controller.signal })
       .then((result) => {
         if (active) setDetail(result);
@@ -144,11 +177,12 @@ export default function ParentLinks() {
       .finally(() => {
         if (active) setDetailLoading(false);
       });
+
     return () => {
       active = false;
       controller.abort();
     };
-  }, [hasParentManagement, selectedId, reloadKey]);
+  }, [hasParentManagement, reloadKey, selectedId]);
 
   useEffect(() => {
     if (!linkOpen || !selectedId || !hasParentManagement) return undefined;
@@ -156,6 +190,7 @@ export default function ParentLinks() {
     let active = true;
     setCandidateLoading(true);
     setCandidateError("");
+
     getParentLinkCandidates(selectedId, {
       search: candidateSearch,
       page: candidatePage,
@@ -164,8 +199,9 @@ export default function ParentLinks() {
     })
       .then((result) => {
         if (!active) return;
-        setCandidates(pageItems(result));
-        setCandidateTotal(result?.total ?? pageItems(result).length);
+        const items = pageItems(result);
+        setCandidates(items);
+        setCandidateTotal(result?.total ?? items.length);
       })
       .catch((error) => {
         if (active && error?.name !== "AbortError") {
@@ -177,14 +213,27 @@ export default function ParentLinks() {
       .finally(() => {
         if (active) setCandidateLoading(false);
       });
+
     return () => {
       active = false;
       controller.abort();
     };
-  }, [hasParentManagement, linkOpen, selectedId, candidateSearch, candidatePage]);
+  }, [candidatePage, candidateSearch, hasParentManagement, linkOpen, selectedId]);
 
-  const linkedChildren = detail?.children || [];
+  const linkedChildren = Array.isArray(detail)
+    ? detail
+    : Array.isArray(detail?.children)
+      ? detail.children
+      : [];
   const unlinked = parents.filter((parent) => parent.childrenCount === 0).length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageNumbers = (() => {
+    const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+    const end = Math.min(totalPages, start + 4);
+    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+  })();
+  const firstItem = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const lastItem = Math.min(page * PAGE_SIZE, total);
 
   const submitLink = async (student, relationship) => {
     setActionLoading(true);
@@ -239,7 +288,17 @@ export default function ParentLinks() {
 
   return (
     <>
-      <Topbar title="Parent links" subtitle="Connect parent accounts to students." actions={false} />
+      <Topbar
+        title="Parent links"
+        subtitle="Connect parent accounts to students."
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
+        searchPlaceholder="Search parent name, username, email..."
+        actions={false}
+      />
       <div className="content">
         <div className="pl-layout">
           <aside className="panel pl-list" aria-label="Parents">
@@ -247,8 +306,9 @@ export default function ParentLinks() {
               <h2>Parents</h2>
               <span className="pill pl-badge">{unlinked} unlinked</span>
             </header>
+
             {parentsLoading ? (
-              <p className="pl-state">Loading parents...</p>
+              <p className="pl-state" role="status">Loading parents...</p>
             ) : parentsError ? (
               <div className="pl-state pl-state--error" role="alert">
                 <p>{parentsError}</p>
@@ -284,6 +344,49 @@ export default function ParentLinks() {
                 })}
               </ul>
             )}
+
+        <footer className="pl-pager">
+  <span className="pl-pager__range">
+    Showing <strong>{firstItem}–{lastItem}</strong> of <strong>{total}</strong> parents
+  </span>
+
+  <nav className="pl-pager__controls" aria-label="Parent pagination">
+    <button
+      type="button"
+      className="pager__btn pager__btn--nav"
+      aria-label="Previous page"
+      disabled={parentsLoading || page <= 1}
+      onClick={() => setPage((current) => Math.max(1, current - 1))}
+    >
+      <ChevronLeftIcon size={16} />
+    </button>
+
+    {pageNumbers.map((pageNumber) => (
+      <button
+        key={pageNumber}
+        type="button"
+        className={`pager__btn ${
+          page === pageNumber ? "pager__btn--active" : ""
+        }`}
+        aria-current={page === pageNumber ? "page" : undefined}
+        disabled={parentsLoading}
+        onClick={() => setPage(pageNumber)}
+      >
+        {pageNumber}
+      </button>
+    ))}
+
+    <button
+      type="button"
+      className="pager__btn pager__btn--nav"
+      aria-label="Next page"
+      disabled={parentsLoading || page >= totalPages}
+      onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+    >
+      <ChevronRightIcon size={16} />
+    </button>
+  </nav>
+</footer>
           </aside>
 
           {selected && (
@@ -331,7 +434,7 @@ export default function ParentLinks() {
                 {actionError && <p className="pl-error" role="alert">{actionError}</p>}
 
                 {detailLoading ? (
-                  <p className="pl-state">Loading linked children...</p>
+                  <p className="pl-state" role="status">Loading linked children...</p>
                 ) : (
                   <ul className="pl-children">
                     {linkedChildren.map((link) => {
@@ -339,18 +442,32 @@ export default function ParentLinks() {
                       const linkedBy =
                         link.linkedBy?.fullName?.trim().split(/\s+/)[0] || "Unknown";
                       const linkedDate = displayDate(link.linkedAt);
+                      const childName = student.fullName || student.name || "Student";
+                      const description = [
+                        student.class?.name || student.className,
+                        student.studentCode || student.code
+                          ? `#${student.studentCode || student.code}`
+                          : "",
+                        link.relationship,
+                      ].filter(Boolean).join(" · ");
+
                       return (
                         <li className="pl-child" key={link.id}>
-                          <span className={`avatar avatar--${avatarTone(student.id)} pl-child__avatar`}>
-                            {initialsOf(student.fullName)}
-                          </span>
-                          <div className="pl-child__who">
-                            <strong>{student.fullName}</strong>
-                            <span>
-                              {student.class?.name || "No class"} · #{student.studentCode || "—"} · {link.relationship}
-                              {student.status && student.status !== "Active" ? ` · ${student.status}` : ""}
+                          <button
+                            type="button"
+                            className="pl-child__link"
+                            onClick={() => navigate(`/students/${student.id}`)}
+                            aria-label={`Open ${childName} student page`}
+                            disabled={!student.id}
+                          >
+                            <span className={`avatar avatar--${avatarTone(student.id)} pl-child__avatar`}>
+                              {initialsOf(childName)}
                             </span>
-                          </div>
+                            <span className="pl-child__who">
+                              <strong>{childName}</strong>
+                              <span>{description || "Linked child"}</span>
+                            </span>
+                          </button>
                           <span className="pl-child__meta">
                             Linked by {linkedBy}{linkedDate ? ` · ${linkedDate}` : ""}
                           </span>
@@ -362,7 +479,7 @@ export default function ParentLinks() {
                               setRemoveError("");
                               setRemoveTarget({
                                 id: link.id,
-                                student: { ...student, name: student.fullName },
+                                student: { ...student, name: childName },
                                 parent: selected,
                               });
                             }}
@@ -417,7 +534,10 @@ export default function ParentLinks() {
           total={candidateTotal}
           loading={candidateLoading || actionLoading}
           error={candidateError}
-          onSearch={setCandidateSearch}
+          onSearch={(value) => {
+            setCandidateSearch(value);
+            setCandidatePage(1);
+          }}
           onPageChange={setCandidatePage}
           onClose={() => {
             if (!actionLoading) setLinkOpen(false);

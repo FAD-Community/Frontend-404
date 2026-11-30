@@ -3,9 +3,9 @@ import Topbar from "../components/Topbar";
 import AddStudentDrawer from "../components/Addstudentdrawer";
 import TransferStudentModal from "../components/Transferstudentmodal ";
 import { PlusIcon, KebabIcon, ChevronLeftIcon, ChevronRightIcon } from "../components/Icons";
-import { listStudents, createStudent, transferStudent } from "../api/students";
+import { listStudents, getStudent, createStudent, transferStudent } from "../api/students";
 import { listClasses } from "../api/Classes";
-import { useLocation } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 const PAGE_SIZE = 8;
 
 const initialsOf = (name = "") =>
@@ -17,6 +17,7 @@ const initialsOf = (name = "") =>
     .slice(0, 2)
     .toUpperCase();
 export default function Students({ onStudentMenu }) {
+  const { studentId } = useParams();
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -30,8 +31,24 @@ const location = useLocation();
   const [reloadKey, setReloadKey] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState(null); 
+  const [selectedStudent, setSelectedStudent] = useState(null);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  useEffect(() => {
+    if (!studentId) {
+      setSelectedStudent(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    getStudent(studentId, { signal: controller.signal })
+      .then((student) => {
+        setSelectedStudent(student);
+        if (student?.classId != null) setClassFilter(String(student.classId));
+      })
+      .catch(() => setSelectedStudent(null));
+    return () => controller.abort();
+  }, [studentId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,6 +166,17 @@ const doTransfer = async (student, data) => {
             </div>
           </div>
 
+          {selectedStudent && (
+            <div className="stu-selected" role="status">
+              <strong>{selectedStudent.name}</strong>
+              <span>
+                {selectedStudent.code ? `#${selectedStudent.code}` : ""}
+                {selectedStudent.code && selectedStudent.className ? " · " : ""}
+                {selectedStudent.className && selectedStudent.className !== "—" ? selectedStudent.className : ""}
+              </span>
+            </div>
+          )}
+
           {/* ===== Table ===== */}
           <div className="acc-scroll">
             <table className={`acc-table stu-table${loading && rows.length > 0 ? " stu-table--busy" : ""}`}>
@@ -174,7 +202,10 @@ const doTransfer = async (student, data) => {
 
               <tbody>
                 {rows.map((s) => (
-                  <tr key={s.id}>
+                  <tr
+                    key={s.id}
+                    className={String(s.id) === String(studentId) ? "stu-row--selected" : ""}
+                  >
                     <td>
                       <div className="stu-name">
                         <span className={`avatar avatar--${s.avatar}`}>{initialsOf(s.name)}</span>

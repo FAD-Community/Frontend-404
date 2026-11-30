@@ -1,5 +1,6 @@
 
 import { apiRequest } from "../../../api/apiClient";
+import { acceptInvitationApi } from "./invitations.api";
 
 export async function loginApi(credentials) {
   return apiRequest("/auth/login", {
@@ -34,3 +35,5 @@ export async function refreshTokenApi() {
     body: JSON.stringify({ refreshToken }),
   });
 }
+
+export { acceptInvitationApi };

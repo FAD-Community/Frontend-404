@@ -11,6 +11,7 @@ import {
   loginApi,
   getCurrentUserApi,
   logoutApi,
+  acceptInvitationApi,
 } from "../features/auth/services/auth.api";
 import { refreshAccessToken } from "../api/apiClient";
 
@@ -124,9 +125,7 @@ export function AuthProvider({ children }) {
     };
   }, [user, tokenExpiresAt]);
 
-  const login = async (credentials) => {
-    const data = await loginApi(credentials);
-
+  const establishSession = async (data) => {
     if (!data?.accessToken || !data?.refreshToken || !data?.user) {
       throw new Error("استجابة تسجيل الدخول غير مكتملة");
     }
@@ -164,6 +163,12 @@ export function AuthProvider({ children }) {
     return currentUser;
   };
 
+  const login = async (credentials) =>
+    establishSession(await loginApi(credentials));
+
+  const acceptInvitation = async (token, password) =>
+    establishSession(await acceptInvitationApi(token, password));
+
   const logout = async () => {
     try {
       await logoutApi();
@@ -183,6 +188,7 @@ export function AuthProvider({ children }) {
         sessionExpiredMessage,
         dismissSessionExpired: () => setSessionExpiredMessage(""),
         login,
+        acceptInvitation,
         logout,
       }}
     >

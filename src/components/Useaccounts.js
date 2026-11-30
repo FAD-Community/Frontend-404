@@ -33,7 +33,7 @@ export function AccountsProvider({ children }) {
 
     setLoading(true);
     try {
-      const data = await getAccounts({ page: 1, pageSize: 100 });
+      const data = await getAccounts({ page: 1, pageSize: 8 });
       const rawItems = Array.isArray(data) ? data : data?.items || [];
       const mapped = rawItems.map(mapAccountFromApi);
       setAccounts(mapped);

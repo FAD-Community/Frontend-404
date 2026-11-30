@@ -5,7 +5,7 @@ export function getParentAccounts({
   role = "Parent",
   status = "",
   page = 1,
-  pageSize = 100,
+  pageSize = 8,
   signal,
 } = {}) {
   return api.get("/accounts", {
