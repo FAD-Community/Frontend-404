@@ -337,6 +337,9 @@ export default function Accounts() {
         setTotal(
           Array.isArray(data) ? data.length : data?.total ?? items.length
         );
+        if (items.length === 0 && page > 1) {
+          setPage((current) => Math.max(1, current - 1));
+        }
       } catch (err) {
         if (!isCurrent) return;
         setError(err.message || "Failed to load accounts. Please try again.");

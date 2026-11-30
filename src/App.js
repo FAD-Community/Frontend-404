@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 // import useAccounts from './components/Useaccounts';
 import AppLayout from './components/Applayout';
 import Login from "./components/Login";
+import Activate from "./components/Activate";
 import Dashboard from "./components/Dashboard";
 import Accounts from "./components/Accounts";
 import Admins from "./components/Admins";
@@ -20,6 +21,8 @@ function App() {
        <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/activate" element={<Activate />} />
+          <Route path="/activate/:token" element={<Activate />} />
 
           {/* كل الصفحات اللي جوه الـ Route ده بتاخد الـ Sidebar أوتوماتيك */}
           <Route element={<AppLayout />}>
@@ -28,6 +31,7 @@ function App() {
             <Route path="/admins" element={<Admins />} />
               <Route path="/classes" element={<Classes />} /> 
               <Route path="/students" element={<Students />} />
+              <Route path="/students/:studentId" element={<Students />} />
               <Route path="/parentlinks" element={<ParentLinks />} />
               <Route path="/noaccess" element={<NoAccess/>} />
 

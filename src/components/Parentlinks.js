@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Topbar from "../components/Topbar";
 import LinkChildModal from "../components/Linkchildmodal ";
 import ConfirmRemoveLinkModal from "../components/Confirmremovelinkmodal";
 import { STUDENTS } from "../data/Students";
-import { PARENT_ACCOUNTS, OTHER_UNLINKED, LINK_META, EXTRA_STUDENTS } from "../data/Parentlinks";
-import { ChevronRightIcon, LinkIcon, UnlinkIcon, ShieldIcon } from "../components/Icons";
+import { LINK_META, EXTRA_STUDENTS } from "../data/Parentlinks";
+import { mapAccountFromApi } from "../data/Accounts";
+import { getParentAccounts } from "../api/parents.api";
+import { ChevronLeftIcon, ChevronRightIcon, LinkIcon, UnlinkIcon, ShieldIcon } from "../components/Icons";
 
 const STUDENTS_KEY = "kidoo.students.v1"; // نفس مفتاح صفحة Students (الروابط بتتشارك معاها)
+const PAGE_SIZE = 8;
 
 const initialsOf = (name = "") =>
   name
@@ -16,6 +20,13 @@ const initialsOf = (name = "") =>
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+const studentMeta = (student) => {
+  const parts = [];
+  if (student.className) parts.push(student.className);
+  if (student.code) parts.push(`#${student.code}`);
+  return parts.join(" · ");
+};
 
 function loadStudents() {
   try {
@@ -51,10 +62,18 @@ const countLabel = (n) => (n === 0 ? "No child linked" : n === 1 ? "1 child" : `
  * "Link a child" بيفتح نافذة اختيار طالب وربطه بولي الأمر.
  */
 export default function ParentLinks() {
+  const navigate = useNavigate();
   const [students, setStudents] = useState(loadStudents);
-  const [selectedId, setSelectedId] = useState(PARENT_ACCOUNTS[0].id);
+  const [apiParents, setApiParents] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState(null); // { student, parent } بنأكد فك الربط
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     try {
@@ -64,15 +83,93 @@ export default function ParentLinks() {
     }
   }, [students]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadParents() {
+      setLoading(true);
+      setError("");
+      try {
+        const result = await getParentAccounts({
+          search: debouncedSearch,
+          status: "",
+          page,
+          pageSize: PAGE_SIZE,
+        });
+
+        if (!active) return;
+        const items = (result.items || []).map(mapAccountFromApi).filter(Boolean);
+        setApiParents(items);
+        setTotal(result.total || items.length);
+
+        if (items.length === 0 && page > 1) {
+          setPage((current) => Math.max(1, current - 1));
+          return;
+        }
+
+        setSelectedId((current) =>
+          items.some((parent) => String(parent.id) === String(current))
+            ? current
+            : items[0]?.id ?? null
+        );
+      } catch (requestError) {
+        if (!active) return;
+        setError(requestError.message || "Failed to load parents.");
+        setApiParents([]);
+        setTotal(0);
+        setSelectedId(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadParents();
+    return () => {
+      active = false;
+    };
+  }, [debouncedSearch, page]);
+
   const childrenOf = (parent) => students.filter((s) => (s.parents || []).includes(parent.name));
 
   const parents = useMemo(
-    () => PARENT_ACCOUNTS.map((p) => ({ ...p, children: childrenOf(p) })),
-    [students] // eslint-disable-line react-hooks/exhaustive-deps
+    () => apiParents.map((parent) => {
+      const apiChildren = (parent.children || []).map((child) => ({
+        id: child.id,
+        name: child.fullName || child.name || "",
+        code: child.code || child.studentCode || "",
+        className: child.className || child.class?.name || "",
+        description: child.description || child.relationship || "",
+        avatar: child.avatar || "blue",
+      }));
+      const localChildren = childrenOf(parent).filter(
+        (child) => !apiChildren.some((apiChild) => String(apiChild.id) === String(child.id))
+      );
+      return { ...parent, children: [...apiChildren, ...localChildren] };
+    }),
+    [apiParents, students] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  const unlinked = parents.filter((p) => p.children.length === 0).length + OTHER_UNLINKED;
-  const selected = parents.find((p) => p.id === selectedId) || parents[0];
+  const unlinked = parents.filter((p) => p.children.length === 0).length;
+  const selected = parents.find((p) => p.id === selectedId) || parents[0] || {
+    id: null,
+    name: "",
+    username: "",
+    email: "",
+    status: "",
+    avatar: "blue",
+    children: [],
+  };
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageNumbers = (() => {
+    const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+    const end = Math.min(totalPages, start + 4);
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  })();
 
   // أول فتح للنافذة بيظهر بالحالة التجريبية اللي في التصميم (لحد أول ربط حقيقي)
   const demo = !students.some((s) => s.linkMeta);
@@ -115,6 +212,12 @@ export default function ParentLinks() {
       <Topbar
         title="Parent links"
         subtitle="Connect parent accounts to students."
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
+        searchPlaceholder="Search parent name, username, email..."
         actions={false}
       />
 
@@ -128,8 +231,19 @@ export default function ParentLinks() {
             </header>
 
             <ul>
+              {loading && (
+                <li className="pl-empty">Loading parents...</li>
+              )}
+              {error && (
+                <li className="pl-empty pl-empty--error" role="alert">
+                  {error}
+                </li>
+              )}
+              {!loading && !error && parents.length === 0 && (
+                <li className="pl-empty">No parent accounts found.</li>
+              )}
               {parents.map((p) => {
-                const active = p.id === selected.id;
+                const active = p.id === selected?.id;
                 return (
                   <li key={p.id}>
                     <button
@@ -151,6 +265,41 @@ export default function ParentLinks() {
                 );
               })}
             </ul>
+
+            {total >= 0 && (
+              <div className="pl-pager" aria-label="Parent pagination">
+                <button
+                  type="button"
+                  className="pager__btn"
+                  aria-label="Previous page"
+                  disabled={loading || page <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  <ChevronLeftIcon size={14} />
+                </button>
+                {pageNumbers.map((pageNumber) => (
+                  <button
+                    key={pageNumber}
+                    type="button"
+                    className={`pager__btn${page === pageNumber ? " pager__btn--active" : ""}`}
+                    aria-current={page === pageNumber ? "page" : undefined}
+                    disabled={loading}
+                    onClick={() => setPage(pageNumber)}
+                  >
+                    {pageNumber}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="pager__btn"
+                  aria-label="Next page"
+                  disabled={loading || page >= totalPages}
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                >
+                  <ChevronRightIcon size={14} />
+                </button>
+              </div>
+            )}
           </aside>
 
           {/* ===== Selected parent ===== */}
@@ -175,7 +324,12 @@ export default function ParentLinks() {
             <div className="pl-detail__body">
               <div className="pl-detail__bar">
                 <h3>Linked children</h3>
-                <button type="button" className="pl-link-btn" onClick={() => setLinkOpen(true)}>
+                <button
+                  type="button"
+                  className="pl-link-btn"
+                  disabled={!selected.id}
+                  onClick={() => setLinkOpen(true)}
+                >
                   <LinkIcon size={12} />
                   Link a child
                 </button>
@@ -184,14 +338,20 @@ export default function ParentLinks() {
               <ul className="pl-children">
                 {selected.children.map((s) => (
                   <li className="pl-child" key={s.id}>
-                    <span className={`avatar avatar--${s.avatar} pl-child__avatar`}>{initialsOf(s.name)}</span>
-
-                    <div className="pl-child__who">
-                      <strong>{s.name}</strong>
-                      <span>
-                        {s.className} · #{s.code}
+                    <button
+                      type="button"
+                      className="pl-child__link"
+                      onClick={() => navigate(`/students/${s.id}`)}
+                      aria-label={`Open ${s.name} student page`}
+                    >
+                      
+                      <span className={`avatar avatar--${s.avatar} pl-child__avatar`}>{initialsOf(s.name)}</span>
+                      <span className="pl-child__who">
+                        <strong>{s.name}</strong>
+                        <span>{studentMeta(s) || s.description || s.relationship || "Linked at enrolment"}</span>
                       </span>
-                    </div>
+                      
+                    </button>
 
                     <span className="pl-child__meta">
                       {s.linkMeta?.[selected.name] || LINK_META[`${s.id}|${selected.name}`] || "Linked at enrolment"}
