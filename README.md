@@ -1,109 +1,109 @@
-# Kidoo — لوحة إدارة الحضانة
+# Kidoo — Nursery Management Dashboard
 
-واجهة ويب إدارية تساعد فريق الحضانة على إدارة الحسابات والفصول والطلاب، ومتابعة التنبيهات اليومية، وتنظيم العلاقة بين أولياء الأمور وأطفالهم. صُممت لتجمع المهام التشغيلية الأساسية في لوحة واحدة، مع إتاحة الصفحات والإجراءات بحسب صلاحيات المسؤول.
+A web-based administrative interface that helps nursery staff manage accounts, classes, and students, monitor daily alerts, and organize relationships between parents and their children. It brings essential operational tasks together in a single dashboard, with pages and actions available according to the administrator's permissions.
 
-> **ملاحظة:** هذا المستودع يحتوي على الواجهة الأمامية فقط. تتصل الواجهة بخدمات الـAPI لتسجيل الدخول وقراءة البيانات وتحديثها؛ لذلك يلزم تشغيل الخادم الخلفي وضبط عنوانه قبل استخدام بيانات حقيقية.
+> **Note:** This repository contains the frontend only. The interface connects to API services for authentication, data retrieval, and updates. Therefore, the backend server must be running and its URL must be configured before using real data.
 
-## نظرة سريعة للمسؤول
+## Administrator Overview
 
-من القائمة الجانبية يستطيع المسؤول الانتقال إلى:
+From the sidebar, administrators can access the following sections:
 
-| القسم | ما يمكن إدارته |
+| Section | Features |
 |---|---|
-| **Dashboard** | ملخص حسب نطاق تاريخ: أعداد الطلاب والمعلمين وأولياء الأمور، تنبيهات الحرارة، الوجبات غير المسجلة، الفصول دون معلم، أولياء الأمور دون طفل مرتبط، ودعوات المسؤولين المنتهية. كما يعرض متابعة تسجيل الوجبات حسب الفصل. |
-| **Accounts** | استعراض حسابات المسؤولين والمعلمين وأولياء الأمور، والبحث والتصفية حسب الدور والحالة، وإنشاء الحسابات وإرسال الدعوات أو إعادة إرسالها، وتحديث البريد الإلكتروني، وتفعيل الحساب أو إيقافه. إيقاف الحساب لا يحذف سجلاته. |
-| **Admins & privileges** | إنشاء حساب مسؤول، مراجعة حالته وصلاحياته وسجل تدقيقه، وتعديل صلاحياته. المسؤول الافتراضي محمي من التعديل، ولا يمكن للمسؤول منح صلاحيات لا يمتلكها. |
-| **Classes** | إنشاء الفصول وتعديلها، وتعيين معلم أو تغييره أو إلغاء تعيينه، وأرشفة الفصل أو إعادة تفعيله، والانتقال إلى قائمة طلابه. يدعم النظام وجود معلم واحد للفصل في الوقت نفسه. |
-| **Students** | استعراض الطلاب وتصفيتهم حسب الفصل، وإضافة طالب، ومراجعة بياناته وأولياء أموره المرتبطين، ونقله إلى فصل آخر. |
-| **Parent links** | البحث عن حسابات أولياء الأمور ومراجعة الأطفال المرتبطين بكل حساب، وإنشاء الارتباط أو إزالته مع توضيح صلة القرابة. يمكن ربط الطفل بأكثر من ولي أمر. |
+| **Dashboard** | Displays a summary for a selected date range, including the number of students, teachers, and parents; temperature alerts; unrecorded meals; classes without teachers; parents without linked children; and expired administrator invitations. It also provides meal-record tracking by class. |
+| **Accounts** | View administrator, teacher, and parent accounts; search and filter by role and status; create accounts; send or resend invitations; update email addresses; and activate or deactivate accounts. Deactivating an account does not delete its records. |
+| **Admins & Privileges** | Create administrator accounts, review their status, permissions, and audit logs, and update their permissions. The default administrator is protected from modification, and administrators cannot grant permissions they do not possess. |
+| **Classes** | Create and edit classes, assign or change teachers, remove teacher assignments, archive or reactivate classes, and navigate to each class's student list. The system supports only one assigned teacher per class at a time. |
+| **Students** | View and filter students by class, add students, review their information and linked parents, and transfer them to another class. |
+| **Parent Links** | Search for parent accounts and review the children linked to each account. Create or remove parent-child relationships while specifying the relationship type. A child can be linked to more than one parent. |
 
-### تسجيل الدخول وتفعيل الحساب
+### Login and Account Activation
 
-- تسجيل دخول المسؤول باسم المستخدم أو البريد الإلكتروني وكلمة المرور.
-- تفعيل الحسابات عبر رابط الدعوة، مع عرض تفاصيل الحساب قبل إنشاء كلمة المرور.
-- التحقق من قوة كلمة المرور ومطابقتها، والتعامل مع الدعوات المنتهية أو غير الصالحة.
-- حماية صفحات الإدارة من الوصول غير المسجل، وتحديث رمز الدخول عند الحاجة، ثم إنهاء الجلسة عند تعذر تجديدها.
-- يعرض النظام صفحات الإدارة المتاحة للمستخدم وفق صلاحياته، وتتحقق الصفحات الحساسة من الصلاحيات قبل تحميل بياناتها.
+- Administrator login using a username or email address and password.
+- Account activation through an invitation link, with account details displayed before creating a password.
+- Password strength and confirmation validation, with handling for expired or invalid invitations.
+- Protection of administrative pages against unauthenticated access, automatic access-token refresh when needed, and session termination when token renewal fails.
+- Administrative pages are displayed according to the user's permissions, and sensitive pages verify permissions before loading data.
 
-> المعلمون وأولياء الأمور يستخدمون تطبيق Kidoo المخصص لهم؛ هذه الواجهة موجهة لإدارة الحضانة.
+> Teachers and parents use the dedicated Kidoo application. This interface is intended for nursery administration.
 
-## التقنيات
+## Technologies
 
-- **React 19** و **React Router** لبناء الواجهة والتنقل بين الصفحات.
-- **Create React App** لتشغيل بيئة التطوير وإنتاج نسخة البناء.
-- **Fetch API** للتواصل مع الخادم، مع دعم المصادقة وإعادة المحاولة بعد تحديث رمز الدخول.
-- **React Testing Library** و **Jest** للاختبارات.
+- **React 19** and **React Router** for building the interface and navigating between pages.
+- **Create React App** for the development environment and production builds.
+- **Fetch API** for communicating with the backend, including authentication and retrying requests after refreshing the access token.
+- **React Testing Library** and **Jest** for testing.
 
-## التشغيل محليًا
+## Local Setup
 
-### المتطلبات
+### Requirements
 
-- Node.js و npm.
-- عنوان API صالح وخادم خلفي متاح.
+- Node.js and npm.
+- A valid API URL and an available backend server.
 
-### الإعداد
+### Installation
 
-1. ثبّت الحزم:
+1. Install the dependencies:
 
    ```bash
    npm install
    ```
 
-2. أنشئ ملف `.env` في جذر المشروع، واضبط عنوان الـAPI:
+2. Create a `.env` file in the project root and configure the API URL:
 
    ```env
    REACT_APP_API_BASE_URL=https://your-api.example.com
    ```
 
-   استبدل القيمة بعنوان الخادم الفعلي. لا تضع مفاتيح سرية أو بيانات اعتماد في متغيرات الواجهة الأمامية؛ القيم المضمنة في تطبيق المتصفح يمكن للمستخدمين الاطلاع عليها.
+   Replace the value with the actual backend URL. Do not store secret keys or credentials in frontend environment variables, as values embedded in the browser application can be accessed by users.
 
-3. شغّل بيئة التطوير:
+3. Start the development server:
 
    ```bash
    npm start
    ```
 
-   يفتح التطبيق عادةً على `http://localhost:3000`.
+   The application usually opens at `http://localhost:3000`.
 
-## أوامر المشروع
+## Available Scripts
 
-| الأمر | الاستخدام |
+| Command | Description |
 |---|---|
-| `npm start` | تشغيل التطبيق محليًا. |
-| `npm test -- --watchAll=false` | تشغيل الاختبارات مرة واحدة. |
-| `npm run build` | إنشاء نسخة الإنتاج داخل مجلد `build/`. |
+| `npm start` | Run the application locally. |
+| `npm test -- --watchAll=false` | Run the tests once. |
+| `npm run build` | Create a production build in the `build/` directory. |
 
-## تنظيم الواجهة
+## Frontend Structure
 
 ```text
 src/
-├── api/                 # عملاء وطلبات الـAPI
-├── components/          # الصفحات والمكونات المشتركة
-├── context/             # حالة المصادقة وإدارة الحسابات
-├── data/                # تحويلات وتنسيقات بيانات الواجهة
+├── api/                 # API clients and requests
+├── components/           # Pages and shared components
+├── context/              # Authentication and account management state
+├── data/                 # Frontend data transformations and formatting
 ├── features/
-│   ├── auth/            # خدمات المصادقة والدعوات
-│   └── dashboard/       # بيانات وملخص لوحة المتابعة
-├── hook/                # Hooks مشتركة
-└── loading/             # مكونات التحميل
+│   ├── auth/             # Authentication and invitation services
+│   └── dashboard/        # Dashboard data and summary
+├── hook/                 # Shared hooks
+└── loading/              # Loading components
 ```
 
-### مسارات التطبيق
+### Application Routes
 
-| المسار | الصفحة |
+| Route | Page |
 |---|---|
-| `/login` | تسجيل الدخول |
-| `/activate` و`/activate/:token` | تفعيل الحساب عبر الدعوة |
-| `/dashboard` | لوحة المتابعة |
-| `/accounts` | الحسابات |
-| `/admins` | المسؤولون والصلاحيات |
-| `/classes` | الفصول |
-| `/students` و`/students/:studentId` | الطلاب |
-| `/parentlinks` | روابط أولياء الأمور والطلاب |
+| `/login` | Login |
+| `/activate` and `/activate/:token` | Invitation-based account activation |
+| `/dashboard` | Dashboard |
+| `/accounts` | Accounts |
+| `/admins` | Administrators and permissions |
+| `/classes` | Classes |
+| `/students` and `/students/:studentId` | Students |
+| `/parentlinks` | Parent-child relationships |
 
-## ملاحظات التكامل
+## Integration Notes
 
-- عنوان الخادم يُقرأ من `REACT_APP_API_BASE_URL`.
-- طلبات البيانات المحمية تستخدم رمز الوصول المخزن في الجلسة، وتحاول تجديده عند انتهاء صلاحيته.
-- إنشاء الحسابات والدعوات، وإدارة الصلاحيات، والفصول، والطلاب، وروابط أولياء الأمور تعتمد على توفر نقاط الـAPI المقابلة وصلاحية المستخدم في الخادم.
-- لا يحتوي المستودع على الخادم الخلفي أو قاعدة البيانات؛ راجع إعداداتهما وتوثيقهما في المستودع المنفصل.
+- The backend URL is read from `REACT_APP_API_BASE_URL`.
+- Protected data requests use the access token stored in the session and attempt to refresh it when it expires.
+- Account creation and invitations, permission management, classes, students, and parent-child relationships depend on the availability of the corresponding API endpoints and the user's permissions on the backend.
+- This repository does not include the backend server or database. Please refer to their configuration and documentation in the separate backend repository.
